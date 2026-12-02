@@ -65,7 +65,10 @@ void str_toupper4(char* const str, const std::size_t count) {
         auto v = sx::unchecked_load(&str[i], kLanes);
 
         const auto is_lowercase = v >= kSimdLowerA && v <= kSimdLowerZ;
-        v = sx::select(is_lowercase, v - kSimdCaseDelta, v);
+        // Branchless: mask -> 0/1 vector, times delta. Standard C++26 would allow the
+        // implicit conversion (`is_lowercase * kSimdCaseDelta`), but xvec only converts a
+        // mask to vec<signed char>, not vec<char>, so go via unary + and an explicit cast.
+        v -= static_cast<V>(+is_lowercase) * kSimdCaseDelta;
 
         sx::unchecked_store(v, str + i, kLanes);
     }

@@ -1,6 +1,7 @@
+#include <algorithm>
+#include <array>
 #include <cstring>
 #include <iostream>
-#include <ranges>
 
 #include "toupper.hpp"
 
