@@ -1,9 +1,0 @@
-{
-  "name" : "branchless-toupper",
-  "version-string" : "1.0.0",
-  "builtin-baseline" : "5981ac676319850c40a894902be8b0d8785212bd",
-  "dependencies" : [ {
-    "name" : "benchmark",
-    "version>=" : "1.9.5"
-  } ]
-}
