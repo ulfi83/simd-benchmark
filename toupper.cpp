@@ -2,25 +2,45 @@
 
 #include <array>
 #include <ranges>
+
+#ifdef XVEC
+#include <xvec/simd>
+namespace sx = xvec::simd;
+#else
 #include <simd>
+namespace sx = std::simd;
+#endif
+
+namespace {
+    constexpr auto kCaseDelta = static_cast<unsigned char>('a' - 'A');
+    constexpr auto kLowerA = static_cast<unsigned char>('a');
+    constexpr auto kLowerZ = static_cast<unsigned char>('z');
+
+    using V = sx::vec<char>;
+    constexpr auto kLanes = V::size();
+
+    constexpr V kSimdLowerA{'a'};
+    constexpr V kSimdLowerZ{'z'};
+    constexpr V kSimdUpperA{'A'};
+    constexpr V kSimdUpperZ{'Z'};
+    constexpr V kSimdCaseDelta{static_cast<char>(kCaseDelta)};
+}
 
 void str_toupper1(char* const str, const std::size_t count) {
     for (std::size_t i = 0; i < count; ++i) {
-        if (char& ch = str[i]; ch >= 'a' && ch <= 'z') {
-            ch -= 'a' - 'A';
+        if (char& ch = str[i]; ch >= kLowerA && ch <= kLowerZ) {
+            ch -= kCaseDelta;
         }
     }
 }
 
 void str_toupper2(char* const str, const std::size_t count) {
-    constexpr auto delta = static_cast<unsigned char>('a' - 'A');
     for (std::size_t i = 0; i < count; ++i) {
         char& ch = str[i];
-        const auto n = (ch >= 'a' && ch <= 'z');
-        ch -= delta * n;
+        const auto n = (ch >= kLowerA && ch <= kLowerZ);
+        ch -= kCaseDelta * n;
     }
 }
-
 
 void str_toupper3(char* const str, const std::size_t count) {
     static constexpr auto chars = [] constexpr {
@@ -39,50 +59,38 @@ void str_toupper3(char* const str, const std::size_t count) {
 }
 
 void str_toupper4(char* const str, const std::size_t count) {
-    using V = std::simd::vec<char>;
-    constexpr auto kLanes = V::size();
-
-    constexpr V lower_a{'a'};
-    constexpr V lower_z{'z'};
-    constexpr V case_delta{'a' - 'A'};
-
     std::size_t i = 0;
+
     for (; i + kLanes <= count; i += kLanes) {
-        auto v = std::simd::unchecked_load(&str[i], kLanes);
+        auto v = sx::unchecked_load(&str[i], kLanes);
 
-        const auto is_lowercase = v >= lower_a && v <= lower_z;
-        v -= is_lowercase * case_delta;
+        const auto is_lowercase = v >= kSimdLowerA && v <= kSimdLowerZ;
+        v = sx::select(is_lowercase, v - kSimdCaseDelta, v);
 
-        std::simd::unchecked_store(v, str + i, kLanes);
+        sx::unchecked_store(v, str + i, kLanes);
     }
     for (; i < count; ++i) {
         char& ch = str[i];
         const auto n = (ch >= 'a' && ch <= 'z');
-        ch -= ('a' - 'A') * n;
+        ch -= kCaseDelta * n;
     }
 }
 
 void str_toupper5(char* const str, const std::size_t count) {
-    using V = std::simd::vec<char>;
-    constexpr auto kLanes = V::size();
-
-    constexpr V lower_a{'a'};
-    constexpr V lower_z{'z'};
-    constexpr V case_delta{'a' - 'A'};
-
     std::size_t i = 0;
+
     for (; i + kLanes <= count; i += kLanes) {
-        auto v = std::simd::unchecked_load(&str[i], kLanes);
+        auto v = sx::unchecked_load(&str[i], kLanes);
 
-        const auto is_lowercase = v >= lower_a && v <= lower_z;
-        v = std::simd::select(is_lowercase, v - case_delta, v);
+        const auto is_lowercase = v >= kSimdLowerA && v <= kSimdLowerZ;
+        v = sx::select(is_lowercase, v - kSimdCaseDelta, v);
 
-        std::simd::unchecked_store(v, str + i, kLanes);
+        sx::unchecked_store(v, str + i, kLanes);
     }
     for (; i < count; ++i) {
         char& ch = str[i];
         const auto n = (ch >= 'a' && ch <= 'z');
-        ch -= ('a' - 'A') * n;
+        ch -= kCaseDelta * n;
     }
 }
 
@@ -96,19 +104,13 @@ std::size_t num_uppercase1(const char *str, const std::size_t count) {
 }
 
 std::size_t num_uppercase2(const char *str, const std::size_t count) {
-    using V = std::simd::vec<char>;
-    constexpr auto kLanes = V::size();
-
-    constexpr auto upper_a = V{'A'};
-    constexpr auto upper_z = V{'Z'};
-
     std::size_t i = 0;
     std::size_t sum = 0;
     for (; i + kLanes <= count; i += kLanes) {
-        auto v = std::simd::unchecked_load(&str[i], kLanes);
+        auto v = sx::unchecked_load(&str[i], kLanes);
 
-        const auto is_uppercase = v >= upper_a && v <= upper_z;
-        sum += std::simd::reduce_count(is_uppercase);
+        const auto is_uppercase = v >= kSimdUpperA && v <= kSimdUpperZ;
+        sum += sx::reduce_count(is_uppercase);
     }
 
     return sum + num_uppercase1(str + i, count - i);
